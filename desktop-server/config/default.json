@@ -1,0 +1,12 @@
+{
+  "port": 8765,
+  "discoveryPort": 8766,
+  "host": "0.0.0.0",
+  "cdpPort": 9222,
+  "authTimeoutMs": 10000,
+  "heartbeatIntervalMs": 15000,
+  "maxFailedAuthAttempts": 5,
+  "authLockoutMs": 60000,
+  "statusPollIntervalMs": 1000,
+  "allowLocalCompanionUi": true
+}

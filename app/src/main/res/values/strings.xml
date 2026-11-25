@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">YouTube Remote</string>
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_searching">Searching</string>
+    <string name="status_connecting">Connecting</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_reconnecting">Reconnecting</string>
+    <string name="status_auth_failed">Authentication failed</string>
+    <string name="connect_to_computer">Connect to Computer</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="settings">Settings</string>
+    <string name="no_video_title">Ready to Control YouTube</string>
+    <string name="no_video_subtitle">Open a YouTube video on your desktop Chrome or Edge window</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_play_pause">Play or pause video</string>
+    <string name="cd_previous_video">Previous video</string>
+    <string name="cd_next_video">Next video</string>
+    <string name="cd_rewind_10">Rewind 10 seconds</string>
+    <string name="cd_forward_10">Forward 10 seconds</string>
+    <string name="cd_volume_up">Increase volume</string>
+    <string name="cd_volume_down">Decrease volume</string>
+    <string name="cd_mute_toggle">Toggle mute</string>
+    <string name="cd_fullscreen">Toggle fullscreen</string>
+    <string name="cd_theater">Toggle theater mode</string>
+    <string name="cd_subtitles">Toggle subtitles</string>
+    <string name="cd_refresh_status">Refresh player status</string>
+    <string name="cd_switch_tab">Select YouTube tab</string>
+    <string name="cd_thumbnail">Current YouTube video thumbnail</string>
+    <string name="scan_qr_code">Scan QR Code</string>
+    <string name="cd_toggle_flashlight">Toggle flashlight</string>
+    <string name="media_channel_name">Desktop Media Remote</string>
+    <string name="media_channel_description">Lock-screen and notification playback controls for connected desktop YouTube</string>
+    <string name="cd_search_youtube">Search YouTube on desktop</string>
+</resources>

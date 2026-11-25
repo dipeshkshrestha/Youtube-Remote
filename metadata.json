@@ -1,0 +1,6 @@
+{
+  "name": "YouTube Remote",
+  "description": "Wireless Android remote control for YouTube running in a desktop Chrome or Edge browser tab over local Wi-Fi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

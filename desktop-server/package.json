@@ -1,0 +1,20 @@
+{
+  "name": "youtube-remote-desktop-server",
+  "version": "1.0.0",
+  "description": "Lightweight local Wi-Fi WebSocket server for controlling YouTube on Windows Chrome/Edge from Android.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "start:headless": "node src/server.js --headless",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}
