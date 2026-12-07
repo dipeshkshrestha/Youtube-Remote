@@ -10,8 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.model.AppSettings
 import com.example.model.ChaptersAndQueue
 import com.example.model.ConnectionState
-import com.example.model.DiscoveredDesktop
-import com.example.model.PairedComputer
+import com.example.model.ExtensionHostInfo
 import com.example.model.PlayerStatus
 import com.example.model.SearchResultItem
 import com.example.model.YouTubeShareTarget
@@ -19,20 +18,22 @@ import com.example.model.YouTubeTab
 import com.example.network.ProtocolParser
 import com.example.remote.RemoteCoreContainer
 import com.example.service.RemoteMediaService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class RemoteUiState(
   val connectionState: ConnectionState = ConnectionState.Disconnected,
-  val pairedComputer: PairedComputer? = null,
   val settings: AppSettings = AppSettings(),
   val browserConnected: Boolean = false,
-  val cdpStatus: String = "unchecked",
+  val cdpStatus: String = "extension",
   val browserGuidance: String? = null,
   val playerStatus: PlayerStatus = PlayerStatus(),
   val youtubeTabs: List<YouTubeTab> = emptyList(),
@@ -44,8 +45,6 @@ data class RemoteUiState(
   val snackbarMessage: String? = null,
   val showTabPicker: Boolean = false,
   val showSpeedDialog: Boolean = false,
-  val discoveredDesktops: List<DiscoveredDesktop> = emptyList(),
-  val isScanningLan: Boolean = false,
   val chaptersAndQueue: ChaptersAndQueue = ChaptersAndQueue(),
   val isLoadingChaptersQueue: Boolean = false,
   val showChaptersQueueSheet: Boolean = false,
@@ -53,6 +52,7 @@ data class RemoteUiState(
   val showSearchSheet: Boolean = false,
   val sleepTimerRemainingSeconds: Int? = null,
   val pendingSharedTarget: YouTubeShareTarget? = null,
+  val extensionHostInfo: ExtensionHostInfo = ExtensionHostInfo(),
 )
 
 class RemoteViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,7 +66,6 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
   private val _uiState = MutableStateFlow(RemoteUiState())
   val uiState: StateFlow<RemoteUiState> = _uiState.asStateFlow()
 
-  private var autoConnectAttempted = false
   private var searchJob: Job? = null
   private var sleepTimerJob: Job? = null
 
@@ -123,33 +122,86 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     viewModelScope.launch {
-      settingsRepository.pairedComputer.collect { saved ->
-        _uiState.update { it.copy(pairedComputer = saved) }
-        if (
-          !autoConnectAttempted &&
-          saved != null &&
-          _uiState.value.connectionState is ConnectionState.Disconnected
-        ) {
-          autoConnectAttempted = true
-          connectSavedComputer(saved)
-        }
+      settingsRepository.appSettings.collect { prefs ->
+        _uiState.update { it.copy(settings = prefs) }
+        syncMediaNotificationService()
       }
     }
 
     viewModelScope.launch {
-      settingsRepository.appSettings.collect { prefs ->
-        connectionManager.setAutoReconnectEnabled(prefs.autoReconnect)
-        _uiState.update { it.copy(settings = prefs) }
-        syncMediaNotificationService()
+      combine(
+        connectionManager.extensionHostListening,
+        connectionManager.extensionHostPort,
+        connectionManager.extensionPairingPin,
+        connectionManager.connectionState,
+      ) { listening, port, pin, connState ->
+        ExtensionHostInfo(
+          isListening = listening,
+          ipAddresses = _uiState.value.extensionHostInfo.ipAddresses,
+          port = port,
+          pairingPin = pin,
+          connectedExtensionName = (connState as? ConnectionState.Connected)?.serverName,
+        )
+      }.collect { hostInfo ->
+        _uiState.update { state ->
+          state.copy(
+            extensionHostInfo =
+              hostInfo.copy(ipAddresses = state.extensionHostInfo.ipAddresses)
+          )
+        }
+      }
+    }
+
+    startExtensionHost(silent = true)
+    refreshExtensionIps()
+  }
+
+  fun startExtensionHost(silent: Boolean = false) {
+    viewModelScope.launch {
+      val token = settingsRepository.getOrCreateExtensionHostToken()
+      val port = withContext(Dispatchers.IO) { connectionManager.startExtensionHost(token) }
+      refreshExtensionIps()
+      if (!silent) {
+        showMessage("Extension listener active on port $port.")
+      }
+    }
+  }
+
+  fun stopExtensionHost() {
+    connectionManager.stopExtensionHost()
+    syncMediaNotificationService()
+    showMessage("Browser extension listener stopped.")
+  }
+
+  fun rotateExtensionPin() {
+    val newPin = connectionManager.rotateExtensionPin()
+    showMessage("Generated new pairing PIN: $newPin")
+  }
+
+  fun revokeExtensionPairing() {
+    viewModelScope.launch {
+      connectionManager.stopExtensionHost()
+      val freshToken = settingsRepository.rotateExtensionHostToken()
+      val newPin = connectionManager.rotateExtensionPin()
+      withContext(Dispatchers.IO) { connectionManager.startExtensionHost(freshToken) }
+      refreshExtensionIps()
+      syncMediaNotificationService()
+      showMessage("Previous extension pairing revoked. Enter PIN $newPin to pair again.")
+    }
+  }
+
+  fun refreshExtensionIps() {
+    viewModelScope.launch {
+      val ips = withContext(Dispatchers.IO) { discoveryManager.getLocalWifiIpv4Addresses() }
+      _uiState.update { state ->
+        state.copy(extensionHostInfo = state.extensionHostInfo.copy(ipAddresses = ips))
       }
     }
   }
 
   fun syncMediaNotificationService() {
     val state = _uiState.value
-    val activeConnection =
-      state.connectionState is ConnectionState.Connected ||
-        state.connectionState is ConnectionState.Reconnecting
+    val activeConnection = state.connectionState is ConnectionState.Connected
     val hasPermission =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         ContextCompat.checkSelfPermission(
@@ -167,116 +219,16 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  fun discoverDesktops() {
-    if (_uiState.value.isScanningLan) return
-    viewModelScope.launch {
-      _uiState.update { it.copy(isScanningLan = true) }
-      val found = discoveryManager.discoverDesktopsOnLan()
-      _uiState.update { it.copy(discoveredDesktops = found, isScanningLan = false) }
-      if (found.isEmpty()) {
-        showMessage("No desktops answered Wi-Fi scan. Make sure the desktop server is running.")
-      }
-    }
-  }
-
-  fun connectSavedComputer(computer: PairedComputer? = _uiState.value.pairedComputer) {
-    if (computer == null) {
-      showMessage("No saved desktop found. Pair using QR code or manual IP.")
-      return
-    }
-    viewModelScope.launch {
-      connectionManager.setSearchingState("${computer.host}:${computer.port}")
-      val reachable = discoveryManager.isHostReachable(computer.host, computer.port)
-      if (!reachable) {
-        connectionManager.connect(
-          host = computer.host,
-          port = computer.port,
-          token = computer.token,
-          serverNameHint = computer.serverName,
-        )
-        showMessage("Desktop not responding on ${computer.host}:${computer.port}. Trying connection…")
-      } else {
-        connectionManager.connect(
-          host = computer.host,
-          port = computer.port,
-          token = computer.token,
-          serverNameHint = computer.serverName,
-        )
-      }
-    }
-  }
-
-  fun connectManual(hostInput: String, portInput: String, pinOrToken: String) {
-    val hostPortResult = discoveryManager.validateHostAndPort(hostInput, portInput)
-    hostPortResult.onFailure { err ->
-      showMessage(err.message ?: "Invalid host or port.")
-      return
-    }
-
-    val cleanSecret = pinOrToken.trim()
-    if (cleanSecret.isEmpty()) {
-      showMessage("Enter the 6-digit pairing PIN shown on your desktop.")
-      return
-    }
-
-    val (host, port) = hostPortResult.getOrThrow()
-    val isPin = cleanSecret.length == 6 && cleanSecret.all { it.isDigit() }
-
-    viewModelScope.launch {
-      connectionManager.setSearchingState("$host:$port")
-      val reachable = discoveryManager.isHostReachable(host, port)
-      if (!reachable) {
-        showMessage("Cannot reach $host:$port on Wi-Fi. Check IP, port, and Windows Firewall.")
-      }
-      connectionManager.connect(
-        host = host,
-        port = port,
-        token = if (isPin) null else cleanSecret,
-        pin = if (isPin) cleanSecret else null,
-        serverNameHint = host,
-      )
-    }
-  }
-
-  fun connectFromQrPayload(rawQrText: String) {
-    val parsed = discoveryManager.parseQrPayload(rawQrText)
-    parsed.onFailure { err ->
-      showMessage(err.message ?: "Invalid QR pairing payload.")
-      return
-    }
-
-    val payload = parsed.getOrThrow()
-    viewModelScope.launch {
-      connectionManager.setSearchingState(payload.serverName)
-      val reachableHost = discoveryManager.resolveReachableHost(payload)
-      connectionManager.connect(
-        host = reachableHost,
-        port = payload.port,
-        token = payload.token,
-        serverNameHint = payload.serverName,
-      )
-    }
-  }
-
   fun disconnect() {
     sleepTimerJob?.cancel()
     sleepTimerJob = null
     _uiState.update { it.copy(sleepTimerRemainingSeconds = null) }
     connectionManager.disconnect()
     syncMediaNotificationService()
-    showMessage("Disconnected from desktop.")
+    showMessage("Disconnected from browser extension.")
   }
 
-  fun forgetPairedComputer() {
-    viewModelScope.launch {
-      connectionManager.disconnect()
-      settingsRepository.clearPairedComputer()
-      syncMediaNotificationService()
-      showMessage("Saved desktop removed.")
-    }
-  }
-
-  // Share to Desktop
+  // Share to Browser
 
   fun handleIncomingShare(rawText: String?) {
     val target = ProtocolParser.extractYouTubeShareTarget(rawText)
@@ -288,24 +240,20 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     if (_uiState.value.connectionState is ConnectionState.Connected) {
-      openSharedTargetOnDesktop(target)
+      openSharedTargetOnBrowser(target)
     } else {
       _uiState.update { it.copy(pendingSharedTarget = target) }
-      showMessage("YouTube link queued. Will open as soon as desktop connects.")
-      val saved = _uiState.value.pairedComputer
-      if (saved != null && _uiState.value.connectionState is ConnectionState.Disconnected) {
-        connectSavedComputer(saved)
-      }
+      showMessage("YouTube link queued. Will open as soon as Chrome/Edge connects.")
     }
   }
 
   private fun flushPendingShareIfPresent() {
     val pending = _uiState.value.pendingSharedTarget ?: return
     _uiState.update { it.copy(pendingSharedTarget = null) }
-    openSharedTargetOnDesktop(pending)
+    openSharedTargetOnBrowser(pending)
   }
 
-  private fun openSharedTargetOnDesktop(target: YouTubeShareTarget) {
+  private fun openSharedTargetOnBrowser(target: YouTubeShareTarget) {
     viewModelScope.launch {
       _uiState.update { it.copy(isBusyCommand = true) }
       commandManager
@@ -313,11 +261,11 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         .onSuccess { status ->
           core.updatePlayerStatus(status)
           _uiState.update { it.copy(playerStatus = status, isBusyCommand = false) }
-          showMessage("Opened shared video on desktop.")
+          showMessage("Opened shared video in browser.")
         }
         .onFailure { err ->
           _uiState.update { it.copy(isBusyCommand = false) }
-          showMessage(err.message ?: "Unable to open shared YouTube link on desktop.")
+          showMessage(err.message ?: "Unable to open shared YouTube link in browser.")
         }
     }
   }
@@ -515,7 +463,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
             core.updatePlayerStatus(status)
             _uiState.update { it.copy(playerStatus = status) }
           }
-          showMessage("Sleep timer ended — desktop playback paused.")
+          showMessage("Sleep timer ended — browser playback paused.")
         }
       }
   }
@@ -596,10 +544,6 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
   fun updateSeekStep(seconds: Int) {
     viewModelScope.launch { settingsRepository.updateSeekStep(seconds) }
-  }
-
-  fun updateAutoReconnect(enabled: Boolean) {
-    viewModelScope.launch { settingsRepository.updateAutoReconnect(enabled) }
   }
 
   fun updateHapticsEnabled(enabled: Boolean) {

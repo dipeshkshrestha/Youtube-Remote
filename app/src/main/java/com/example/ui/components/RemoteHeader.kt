@@ -53,10 +53,6 @@ fun RemoteHeader(
   val (statusLabel, statusColor) =
     when (connectionState) {
       is ConnectionState.Connected -> connectionState.serverName to StatusEmerald
-      is ConnectionState.Connecting -> "Connecting…" to StatusSky
-      is ConnectionState.Searching -> "Searching…" to StatusSky
-      is ConnectionState.Reconnecting -> "Retry #${connectionState.attempt}" to StatusAmber
-      is ConnectionState.AuthenticationFailed -> "Auth failed" to StatusRose
       is ConnectionState.Disconnected -> "Connect" to MaterialTheme.colorScheme.onSurfaceVariant
     }
 

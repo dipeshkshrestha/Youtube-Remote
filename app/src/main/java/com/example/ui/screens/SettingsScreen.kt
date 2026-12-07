@@ -43,13 +43,12 @@ fun SettingsScreen(
   uiState: RemoteUiState,
   onBack: () -> Unit,
   onUpdateSeekStep: (Int) -> Unit,
-  onUpdateAutoReconnect: (Boolean) -> Unit,
   onUpdateHaptics: (Boolean) -> Unit,
   onUpdateDarkThemeOnly: (Boolean) -> Unit,
   onUpdateHardwareVolumeControl: (Boolean) -> Unit,
   onUpdateMediaNotificationEnabled: (Boolean) -> Unit,
   onUpdateKeepScreenOn: (Boolean) -> Unit,
-  onForgetComputer: () -> Unit,
+  onRevokeExtensionPairing: () -> Unit,
 ) {
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
@@ -99,25 +98,23 @@ fun SettingsScreen(
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(text = "Paired Computer", style = MaterialTheme.typography.titleMedium)
-            val saved = uiState.pairedComputer
-            if (saved == null) {
-              Text(
-                text = "No computer paired yet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            } else {
-              Text(
-                text = "${saved.serverName} (${saved.host}:${saved.port})",
-                style = MaterialTheme.typography.bodyLarge,
-              )
-              OutlinedButton(
-                onClick = onForgetComputer,
-                modifier = Modifier.testTag("btn_forget_computer"),
-              ) {
-                Text("Forget Paired Computer")
-              }
+            Text(text = "Paired Browser Extension", style = MaterialTheme.typography.titleMedium)
+            val connectedExt = uiState.extensionHostInfo.connectedExtensionName
+            Text(
+              text =
+                if (connectedExt != null) {
+                  "Currently connected: $connectedExt on port ${uiState.extensionHostInfo.port}"
+                } else {
+                  "Extension listener ${if (uiState.extensionHostInfo.isListening) "active" else "paused"} on port ${uiState.extensionHostInfo.port}."
+                },
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+              onClick = onRevokeExtensionPairing,
+              modifier = Modifier.testTag("btn_revoke_pairing"),
+            ) {
+              Text("Reset Pairing Token & PIN")
             }
           }
         }
@@ -146,8 +143,8 @@ fun SettingsScreen(
             }
 
             SettingToggleRow(
-              title = "Hardware Volume Keys Control Desktop",
-              subtitle = "Use phone volume up/down buttons to adjust desktop YouTube volume",
+              title = "Hardware Volume Keys Control Browser",
+              subtitle = "Use phone volume up/down buttons to adjust browser YouTube volume",
               checked = uiState.settings.hardwareVolumeControl,
               onCheckedChange = onUpdateHardwareVolumeControl,
               testTag = "switch_hardware_volume",
@@ -167,14 +164,6 @@ fun SettingsScreen(
               checked = uiState.settings.keepScreenOn,
               onCheckedChange = onUpdateKeepScreenOn,
               testTag = "switch_keep_screen_on",
-            )
-
-            SettingToggleRow(
-              title = "Auto-Reconnect on Wi-Fi Drop",
-              subtitle = "Automatically recover temporary WebSocket disconnects",
-              checked = uiState.settings.autoReconnect,
-              onCheckedChange = onUpdateAutoReconnect,
-              testTag = "switch_auto_reconnect",
             )
 
             SettingToggleRow(
@@ -201,10 +190,10 @@ fun SettingsScreen(
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(text = "Desktop Browser Requirement", style = MaterialTheme.typography.titleMedium)
+            Text(text = "Browser Extension Connection", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-              text = "Your phone controls YouTube via the Node.js desktop server attached to a debugging-enabled Chrome or Microsoft Edge window (port 9222). Use the desktop dashboard (http://127.0.0.1:8765) or Share from Android YouTube directly to your desktop.",
+              text = "Your phone hosts a private local Wi-Fi WebSocket server on port ${uiState.extensionHostInfo.port}. Install the YouTube Remote extension in Chrome or Microsoft Edge and pair once using your Phone IP and 6-digit PIN—no desktop server needed.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

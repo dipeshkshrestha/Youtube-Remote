@@ -191,7 +191,7 @@ fun ChaptersAndQueueBottomSheet(
                   }
                   Icon(
                     imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = "Play on desktop",
+                    contentDescription = "Play in browser",
                     tint = MaterialTheme.colorScheme.primary,
                   )
                 }
@@ -215,15 +215,15 @@ fun SleepTimerDialog(
   AlertDialog(
     onDismissRequest = onDismiss,
     icon = { Icon(Icons.Rounded.Bedtime, contentDescription = null) },
-    title = { Text("Desktop Sleep Timer", style = MaterialTheme.typography.titleLarge) },
+    title = { Text("Sleep Timer", style = MaterialTheme.typography.titleLarge) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
           text =
             if (remainingSeconds != null) {
-              "Desktop playback will automatically pause in ${formatCountdown(remainingSeconds)}."
+              "YouTube playback will automatically pause in ${formatCountdown(remainingSeconds)}."
             } else {
-              "Choose when to automatically pause your desktop YouTube video."
+              "Choose when to automatically pause your YouTube video."
             },
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -20,7 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -226,9 +226,8 @@ fun RemoteScreen(
 
           AnimatedVisibility(visible = !isConnected) {
             ConnectPromptCard(
-              connectionState = uiState.connectionState,
-              hasSavedComputer = uiState.pairedComputer != null,
-              savedComputerName = uiState.pairedComputer?.serverName,
+              hostPort = uiState.extensionHostInfo.port,
+              isListening = uiState.extensionHostInfo.isListening,
               onConnectClick = onNavigateConnect,
             )
           }
@@ -403,9 +402,8 @@ fun RemoteScreen(
 
 @Composable
 private fun ConnectPromptCard(
-  connectionState: ConnectionState,
-  hasSavedComputer: Boolean,
-  savedComputerName: String?,
+  hostPort: Int,
+  isListening: Boolean,
   onConnectClick: () -> Unit,
 ) {
   Surface(
@@ -420,32 +418,22 @@ private fun ConnectPromptCard(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Icon(
-        imageVector = Icons.Rounded.DesktopWindows,
+        imageVector = Icons.Rounded.Extension,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.primary,
       )
       Column(modifier = Modifier.weight(1f)) {
         Text(
-          text =
-            when (connectionState) {
-              is ConnectionState.AuthenticationFailed -> connectionState.reason
-              is ConnectionState.Reconnecting ->
-                "Reconnecting to ${connectionState.host}…"
-              is ConnectionState.Connecting ->
-                "Connecting to ${connectionState.host}:${connectionState.port}…"
-              is ConnectionState.Searching ->
-                "Checking ${connectionState.target} on Wi-Fi…"
-              else ->
-                if (hasSavedComputer) "Saved: $savedComputerName"
-                else "Pair Windows desktop over Wi-Fi"
-            },
+          text = "Connect Chrome or Edge Extension",
           style = MaterialTheme.typography.titleSmall,
           color = MaterialTheme.colorScheme.onSurface,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
         Text(
-          text = "Tap Connect to scan QR or Wi-Fi.",
+          text =
+            if (isListening) "Listening on port $hostPort — tap Connect for IP & PIN"
+            else "Tap Connect to view Phone IP & 6-digit PIN.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 1,

@@ -28,7 +28,7 @@ class RemoteCoreContainer private constructor(context: Context) {
   init {
     appScope.launch {
       connectionManager.connectionState.collect { state ->
-        if (state is ConnectionState.Disconnected || state is ConnectionState.AuthenticationFailed) {
+        if (state is ConnectionState.Disconnected) {
           _latestPlayerStatus.value = PlayerStatus()
         }
       }
@@ -41,12 +41,6 @@ class RemoteCoreContainer private constructor(context: Context) {
         } else if (!snapshot.browserConnected || snapshot.activeTabId == null) {
           _latestPlayerStatus.value = PlayerStatus()
         }
-      }
-    }
-
-    appScope.launch {
-      connectionManager.pairedEvents.collect { paired ->
-        settingsRepository.savePairedComputer(paired)
       }
     }
   }

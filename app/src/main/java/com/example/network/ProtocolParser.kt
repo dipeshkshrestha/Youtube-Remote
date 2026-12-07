@@ -3,8 +3,6 @@ package com.example.network
 import com.example.model.BrowserStatusSnapshot
 import com.example.model.ChaptersAndQueue
 import com.example.model.CommandResponse
-import com.example.model.DiscoveredDesktop
-import com.example.model.PairingQrPayload
 import com.example.model.PlayerStatus
 import com.example.model.QueueVideoItem
 import com.example.model.SearchResultItem
@@ -27,70 +25,6 @@ object ProtocolParser {
       "music.youtube.com",
       "youtu.be",
     )
-
-  fun parsePairingPayload(raw: String): PairingQrPayload? {
-    val trimmed = raw.trim()
-    if (!trimmed.startsWith("{")) return null
-    return try {
-      val json = JSONObject(trimmed)
-      if (json.optString("app") != "youtube-remote") return null
-      val host = json.optString("host").trim()
-      val port = json.optInt("port", -1)
-      val token = json.optString("token").trim()
-      val serverName = json.optString("serverName", "Desktop").ifBlank { "Desktop" }
-      if (host.isEmpty() || port !in 1..65535 || token.isEmpty()) return null
-
-      val hostsList = parseHostsList(json.optJSONArray("hosts"), host)
-
-      PairingQrPayload(
-        host = host,
-        hosts = hostsList,
-        port = port,
-        token = token,
-        serverName = serverName,
-      )
-    } catch (_: Exception) {
-      null
-    }
-  }
-
-  fun parseDiscoveredDesktop(raw: String): DiscoveredDesktop? {
-    val trimmed = raw.trim()
-    if (!trimmed.startsWith("{")) return null
-    return try {
-      val json = JSONObject(trimmed)
-      if (json.optString("app") != "youtube-remote") return null
-      val host = json.optString("host").trim()
-      val port = json.optInt("port", -1)
-      val serverName = json.optString("serverName", "Desktop").ifBlank { "Desktop" }
-      if (host.isEmpty() || port !in 1..65535) return null
-      val hostsList = parseHostsList(json.optJSONArray("hosts"), host)
-      DiscoveredDesktop(
-        host = host,
-        hosts = hostsList,
-        port = port,
-        serverName = serverName,
-      )
-    } catch (_: Exception) {
-      null
-    }
-  }
-
-  private fun parseHostsList(hostsArr: JSONArray?, primaryHost: String): List<String> {
-    val hostsList = mutableListOf<String>()
-    if (hostsArr != null) {
-      for (i in 0 until hostsArr.length()) {
-        val candidate = hostsArr.optString(i).trim()
-        if (candidate.isNotEmpty() && candidate !in hostsList) {
-          hostsList.add(candidate)
-        }
-      }
-    }
-    if (primaryHost !in hostsList) {
-      hostsList.add(0, primaryHost)
-    }
-    return hostsList
-  }
 
   fun extractYouTubeShareTarget(rawText: String?): YouTubeShareTarget? {
     if (rawText.isNullOrBlank()) return null
@@ -191,7 +125,7 @@ object ProtocolParser {
     val guidance = data.optString("guidance").takeIf { it.isNotBlank() && it != "null" }
     return BrowserStatusSnapshot(
       browserConnected = data.optBoolean("browserConnected", false),
-      cdpStatus = data.optString("cdpStatus", "unchecked"),
+      cdpStatus = data.optString("cdpStatus", "extension"),
       activeTabId = data.optString("activeTabId").takeIf { it.isNotBlank() && it != "null" },
       tabs = parseTabs(tabsArr),
       guidance = guidance,

@@ -1,13 +1,11 @@
 package com.example
 
-import com.example.network.DeviceDiscoveryManager
 import com.example.network.ProtocolParser
 import com.example.ui.components.formatTimestamp
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,45 +16,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class RemoteProtocolTest {
 
-  private val discoveryManager = DeviceDiscoveryManager()
-
-  @Test
-  fun `validateHostAndPort accepts LAN IP and rejects invalid ports or URLs`() {
-    val valid = discoveryManager.validateHostAndPort("192.168.1.42", "8765")
-    assertTrue(valid.isSuccess)
-    assertEquals("192.168.1.42" to 8765, valid.getOrNull())
-
-    assertTrue(discoveryManager.validateHostAndPort("ws://192.168.1.42", "8765").isFailure)
-    assertTrue(discoveryManager.validateHostAndPort("192.168.1.42", "70000").isFailure)
-    assertTrue(discoveryManager.validateHostAndPort("", "8765").isFailure)
-  }
-
-  @Test
-  fun `parsePairingPayload decodes QR payload accurately`() {
-    val raw =
-      """
-      {
-        "app": "youtube-remote",
-        "version": 1,
-        "host": "192.168.1.105",
-        "hosts": ["192.168.1.105", "10.0.0.12"],
-        "port": 8765,
-        "token": "abc123def456",
-        "serverName": "OFFICE-PC"
-      }
-      """.trimIndent()
-
-    val parsed = ProtocolParser.parsePairingPayload(raw)
-    assertNotNull(parsed)
-    assertEquals("192.168.1.105", parsed!!.host)
-    assertEquals(listOf("192.168.1.105", "10.0.0.12"), parsed.hosts)
-    assertEquals(8765, parsed.port)
-    assertEquals("abc123def456", parsed.token)
-    assertEquals("OFFICE-PC", parsed.serverName)
-
-    assertNull(ProtocolParser.parsePairingPayload("""{"app":"other"}"""))
-  }
-
   @Test
   fun `parseBrowserStatusSnapshot decodes player state and tabs`() {
     val json =
@@ -64,7 +23,7 @@ class RemoteProtocolTest {
         """
         {
           "browserConnected": true,
-          "cdpStatus": "ready",
+          "cdpStatus": "extension",
           "activeTabId": "tab-1",
           "youtubeTabs": [
             {

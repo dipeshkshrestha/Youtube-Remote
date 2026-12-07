@@ -1,24 +1,20 @@
-# YouTube Remote (Android + Windows Desktop Server)
+# YouTube Remote (Android + Chrome/Edge Browser Extension)
 
-Wireless remote-control system for controlling YouTube running in an existing Chrome or Microsoft Edge tab on Windows from an Android phone over local Wi-Fi.
-
-## Project Structure
-
-- `app/` — Native Android Jetpack Compose + Material 3 app (Kotlin, MVVM, Coroutines/Flow, OkHttp WebSocket, CameraX + ZXing QR Scanner, Jetpack DataStore, Coil)
-- `desktop-server/` — Lightweight Node.js LTS WebSocket server + Chrome DevTools Protocol (CDP) controller + localhost companion dashboard
-- `documentation/` — Architecture (`architecture.md`), WebSocket JSON protocol (`protocol.md`), and Windows/Android setup & troubleshooting guide (`setup-guide.md`)
+Wireless remote-control system for controlling YouTube running in **Google Chrome** or **Microsoft Edge** directly from your Android phone over local Wi-Fi—no desktop server or `--remote-debugging-port` required.
 
 ## Quick Start
 
-1. **Start the Desktop Server**:
-   ```bash
-   cd desktop-server
-   npm install
-   npm start
-   ```
-2. **Attach a Debugging-Enabled Browser**:
-   Open `http://127.0.0.1:8765` on your desktop and click **Launch Dedicated Google Chrome** or **Launch Dedicated Microsoft Edge** (keeps your normal browser windows and profiles untouched).
-3. **Run the Android App**:
-   Open the project in Android Studio (or build with `gradle :app:assembleDebug`), tap **Connect**, and scan the desktop QR code or enter your desktop's IP, port, and 6-digit PIN.
+1. **Install the Browser Extension**:
+   - Open `chrome://extensions` (Google Chrome) or `edge://extensions` (Microsoft Edge) and turn ON **Developer mode**.
+   - Click **Load unpacked** and select the project's `browser-extension/` folder.
+2. **Connect from Android**:
+   - Open **YouTube Remote** on your Android phone (on the same Wi-Fi network) and tap **Connect** to view your **Phone Wi-Fi IP**, **Port (`8765`)**, and **6-digit PIN**.
+   - Click the **YouTube Remote** extension icon in Chrome or Edge, enter those pairing details once, and click **Connect**. Your browser saves a local token and reconnects automatically afterward.
 
-See `documentation/setup-guide.md` for full build, APK generation, testing, and troubleshooting instructions.
+## Project Structure
+
+- `app/` — Native Android Jetpack Compose + Material 3 app (Kotlin, MVVM, Coroutines/Flow, embedded RFC-6455 WebSocket host, Jetpack DataStore, Coil)
+- `browser-extension/` — Chrome & Microsoft Edge Manifest V3 extension that connects outbound to the Android app over LAN WebSocket and controls YouTube tabs via `chrome.tabs` and `chrome.scripting`
+- `documentation/` — Architecture (`architecture.md`), WebSocket JSON protocol (`protocol.md`), and setup/troubleshooting guide (`setup-guide.md`)
+
+See `documentation/setup-guide.md` and `browser-extension/README.md` for full setup, APK build, and troubleshooting instructions.

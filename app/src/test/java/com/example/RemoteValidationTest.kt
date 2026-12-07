@@ -1,34 +1,20 @@
 package com.example
 
-import com.example.network.DeviceDiscoveryManager
 import com.example.network.ProtocolParser
+import com.example.network.WebSocketCodec
 import com.example.ui.components.formatCountdown
 import com.example.ui.components.formatTimestamp
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeWriter
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RemoteValidationTest {
-
-  private val discoveryManager = DeviceDiscoveryManager()
-
-  @Test
-  fun `validateHostAndPort accepts LAN IP and rejects invalid ports or URLs`() {
-    val valid = discoveryManager.validateHostAndPort("192.168.1.42", "8765")
-    assertTrue(valid.isSuccess)
-    assertEquals("192.168.1.42" to 8765, valid.getOrNull())
-
-    assertTrue(discoveryManager.validateHostAndPort("ws://192.168.1.42", "8765").isFailure)
-    assertTrue(discoveryManager.validateHostAndPort("192.168.1.42", "70000").isFailure)
-    assertTrue(discoveryManager.validateHostAndPort("", "8765").isFailure)
-  }
 
   @Test
   fun `formatTimestamp formats mm_ss and hh_mm_ss`() {
@@ -59,21 +45,58 @@ class RemoteValidationTest {
   }
 
   @Test
-  fun `zxing encodes and decodes desktop pairing QR payload cleanly`() {
-    val pairingJson =
-      """{"app":"youtube-remote","version":1,"host":"192.168.1.42","hosts":["192.168.1.42"],"port":8765,"token":"0123456789abcdef0123456789abcdef","serverName":"WIN-DESKTOP"}"""
+  fun `WebSocketCodec computes RFC 6455 handshake accept header accurately`() {
+    assertEquals(
+      "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=",
+      WebSocketCodec.computeWebSocketAccept("dGhlIHNhbXBsZSBub25jZQ=="),
+    )
+  }
 
-    val size = 240
-    val matrix = QRCodeWriter().encode(pairingJson, BarcodeFormat.QR_CODE, size, size)
-    val pixels = IntArray(size * size)
-    for (y in 0 until size) {
-      for (x in 0 until size) {
-        pixels[y * size + x] = if (matrix[x, y]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-      }
+  @Test
+  fun `WebSocketCodec encodes and decodes short and extended frames including client masking`() {
+    val shortText = "hello extension"
+    val shortEncoded =
+      WebSocketCodec.encodeServerFrame(
+        WebSocketCodec.OPCODE_TEXT,
+        shortText.toByteArray(Charsets.UTF_8),
+      )
+    val shortFrame = WebSocketCodec.readFrame(DataInputStream(ByteArrayInputStream(shortEncoded)))
+    assertTrue(shortFrame.fin)
+    assertEquals(WebSocketCodec.OPCODE_TEXT, shortFrame.opcode)
+    assertEquals(shortText, shortFrame.payload.toString(Charsets.UTF_8))
+
+    val mediumText = "yt-remote-".repeat(25)
+    val mediumEncoded =
+      WebSocketCodec.encodeServerFrame(
+        WebSocketCodec.OPCODE_TEXT,
+        mediumText.toByteArray(Charsets.UTF_8),
+      )
+    val mediumFrame = WebSocketCodec.readFrame(DataInputStream(ByteArrayInputStream(mediumEncoded)))
+    assertEquals(mediumText, mediumFrame.payload.toString(Charsets.UTF_8))
+
+    val rawPayload = "ping".toByteArray(Charsets.UTF_8)
+    val mask = byteArrayOf(0x12, 0x34, 0x56, 0x78)
+    val maskedOut = ByteArrayOutputStream()
+    maskedOut.write(0x81)
+    maskedOut.write(0x80 or rawPayload.size)
+    maskedOut.write(mask)
+    for (i in rawPayload.indices) {
+      maskedOut.write(rawPayload[i].toInt() xor mask[i % 4].toInt())
     }
+    val unmasked = WebSocketCodec.readFrame(DataInputStream(ByteArrayInputStream(maskedOut.toByteArray())))
+    assertEquals("ping", unmasked.payload.toString(Charsets.UTF_8))
+  }
 
-    val bitmap = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(size, size, pixels)))
-    val decoded = MultiFormatReader().decode(bitmap)
-    assertEquals(pairingJson, decoded.text)
+  @Test
+  fun `WebSocketCodec validates private LAN addresses and 6-digit PINs`() {
+    assertTrue(WebSocketCodec.isPrivateLanAddress(InetAddress.getByName("192.168.1.10")))
+    assertTrue(WebSocketCodec.isPrivateLanAddress(InetAddress.getByName("10.0.0.5")))
+    assertTrue(WebSocketCodec.isPrivateLanAddress(InetAddress.getByName("172.16.4.2")))
+    assertFalse(WebSocketCodec.isPrivateLanAddress(InetAddress.getByName("8.8.8.8")))
+    assertFalse(WebSocketCodec.isPrivateLanAddress(null))
+
+    val pin = WebSocketCodec.generateSixDigitPin()
+    assertEquals(6, pin.length)
+    assertTrue(pin.all { it.isDigit() })
   }
 }

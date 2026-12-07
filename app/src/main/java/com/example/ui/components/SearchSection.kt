@@ -104,7 +104,7 @@ fun SearchBottomSheet(
         onValueChange = onQueryChange,
         enabled = enabled && !isSearching,
         singleLine = true,
-        placeholder = { Text("Search videos on desktop YouTube…") },
+        placeholder = { Text("Search YouTube videos…") },
         leadingIcon = {
           Icon(
             imageVector = Icons.Rounded.Search,
@@ -209,7 +209,7 @@ fun SearchBottomSheet(
         }
       } else if (!isSearching) {
         Text(
-          text = "Type a video title or channel and press Search on your keyboard to play on desktop.",
+          text = "Type a video title or channel and press Search on your keyboard to play in your browser.",
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(vertical = 8.dp),

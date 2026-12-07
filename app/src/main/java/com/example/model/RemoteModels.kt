@@ -3,38 +3,19 @@ package com.example.model
 sealed class ConnectionState {
   data object Disconnected : ConnectionState()
 
-  data class Searching(val target: String) : ConnectionState()
-
-  data class Connecting(val host: String, val port: Int) : ConnectionState()
-
   data class Connected(
     val serverName: String,
     val host: String,
     val port: Int,
   ) : ConnectionState()
-
-  data class Reconnecting(
-    val host: String,
-    val port: Int,
-    val attempt: Int,
-  ) : ConnectionState()
-
-  data class AuthenticationFailed(val reason: String) : ConnectionState()
 }
 
-data class PairedComputer(
-  val host: String,
-  val port: Int,
-  val token: String,
-  val serverName: String,
-  val lastConnectedAtMs: Long = 0L,
-)
-
-data class DiscoveredDesktop(
-  val host: String,
-  val hosts: List<String>,
-  val port: Int,
-  val serverName: String,
+data class ExtensionHostInfo(
+  val isListening: Boolean = false,
+  val ipAddresses: List<String> = emptyList(),
+  val port: Int = 8765,
+  val pairingPin: String = "",
+  val connectedExtensionName: String? = null,
 )
 
 data class PlayerStatus(
@@ -106,7 +87,6 @@ data class YouTubeShareTarget(
 
 data class AppSettings(
   val seekStepSeconds: Int = 10,
-  val autoReconnect: Boolean = true,
   val hapticsEnabled: Boolean = true,
   val darkThemeOnly: Boolean = true,
   val keepScreenOn: Boolean = false,
@@ -114,17 +94,9 @@ data class AppSettings(
   val mediaNotificationEnabled: Boolean = true,
 )
 
-data class PairingQrPayload(
-  val host: String,
-  val hosts: List<String>,
-  val port: Int,
-  val token: String,
-  val serverName: String,
-)
-
 data class BrowserStatusSnapshot(
   val browserConnected: Boolean = false,
-  val cdpStatus: String = "unchecked",
+  val cdpStatus: String = "extension",
   val activeTabId: String? = null,
   val tabs: List<YouTubeTab> = emptyList(),
   val guidance: String? = null,

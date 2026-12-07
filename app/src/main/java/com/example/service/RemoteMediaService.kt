@@ -95,7 +95,7 @@ class RemoteMediaService : Service() {
       combine(core.connectionManager.connectionState, core.latestPlayerStatus) { conn, player ->
         conn to player
       }.collect { (conn, player) ->
-        if (conn is ConnectionState.Disconnected || conn is ConnectionState.AuthenticationFailed) {
+        if (conn is ConnectionState.Disconnected) {
           stopForegroundCompat()
           stopSelf()
         } else {
@@ -236,8 +236,7 @@ class RemoteMediaService : Service() {
     val serverLabel =
       when (conn) {
         is ConnectionState.Connected -> conn.serverName
-        is ConnectionState.Reconnecting -> "Reconnecting (${conn.host})"
-        else -> getString(R.string.app_name)
+        is ConnectionState.Disconnected -> getString(R.string.app_name)
       }
 
     val title = player.title.ifBlank { "Connected to $serverLabel" }

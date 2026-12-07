@@ -18,7 +18,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.model.ConnectionState
 import com.example.ui.screens.ConnectScreen
-import com.example.ui.screens.QrScannerScreen
 import com.example.ui.screens.RemoteScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.YouTubeRemoteTheme
@@ -28,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object Routes {
   const val ROUTE_REMOTE = "remote"
   const val ROUTE_CONNECT = "connect"
-  const val ROUTE_QR_SCANNER = "qr_scanner"
   const val ROUTE_SETTINGS = "settings"
 }
 
@@ -124,23 +122,12 @@ class MainActivity : ComponentActivity() {
             ConnectScreen(
               uiState = uiState,
               onBack = { navController.popBackStack() },
-              onScanQrClick = { navController.navigate(Routes.ROUTE_QR_SCANNER) },
-              onScanLan = viewModel::discoverDesktops,
-              onConnectSaved = viewModel::connectSavedComputer,
-              onConnectManual = viewModel::connectManual,
-              onConnectPayload = viewModel::connectFromQrPayload,
+              onStartExtensionHost = { viewModel.startExtensionHost(silent = false) },
+              onStopExtensionHost = viewModel::stopExtensionHost,
+              onRotateExtensionPin = viewModel::rotateExtensionPin,
+              onRefreshLocalIps = viewModel::refreshExtensionIps,
               onDisconnect = viewModel::disconnect,
               onClearSnackbar = viewModel::clearMessage,
-            )
-          }
-
-          composable(Routes.ROUTE_QR_SCANNER) {
-            QrScannerScreen(
-              onBack = { navController.popBackStack() },
-              onQrPairingScanned = { rawQrText ->
-                navController.popBackStack()
-                viewModel.connectFromQrPayload(rawQrText)
-              },
             )
           }
 
@@ -149,13 +136,12 @@ class MainActivity : ComponentActivity() {
               uiState = uiState,
               onBack = { navController.popBackStack() },
               onUpdateSeekStep = viewModel::updateSeekStep,
-              onUpdateAutoReconnect = viewModel::updateAutoReconnect,
               onUpdateHaptics = viewModel::updateHapticsEnabled,
               onUpdateDarkThemeOnly = viewModel::updateDarkThemeOnly,
               onUpdateHardwareVolumeControl = viewModel::updateHardwareVolumeControl,
               onUpdateMediaNotificationEnabled = viewModel::updateMediaNotificationEnabled,
               onUpdateKeepScreenOn = viewModel::updateKeepScreenOn,
-              onForgetComputer = viewModel::forgetPairedComputer,
+              onRevokeExtensionPairing = viewModel::revokeExtensionPairing,
             )
           }
         }
