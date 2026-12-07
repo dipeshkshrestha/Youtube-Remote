@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -74,6 +75,7 @@ import kotlinx.coroutines.launch
 fun ConnectScreen(
   uiState: RemoteUiState,
   onBack: () -> Unit,
+  onOpenTutorial: () -> Unit,
   onStartExtensionHost: () -> Unit,
   onStopExtensionHost: () -> Unit,
   onRotateExtensionPin: () -> Unit,
@@ -449,6 +451,19 @@ fun ConnectScreen(
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            OutlinedButton(
+              onClick = onOpenTutorial,
+              modifier = Modifier.fillMaxWidth().testTag("btn_connect_open_tutorial"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.HelpOutline,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text("IP & Port Setup Tutorial")
+            }
           }
         }
       }

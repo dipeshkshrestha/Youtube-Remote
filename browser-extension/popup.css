@@ -229,3 +229,44 @@ button.secondary {
   margin: 0;
   font-size: 11px;
 }
+
+.popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.link-btn {
+  flex: none;
+  background: #1c1f2b;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  border-color: var(--accent);
+}
+
+.dev-links {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dev-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 11px;
+}
+
+.dev-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}

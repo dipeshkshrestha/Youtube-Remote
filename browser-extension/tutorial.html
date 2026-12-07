@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Remote – Setup &amp; IP Tutorial</title>
+  <link rel="stylesheet" href="tutorial.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="brand-row">
+        <span class="logo">▶</span>
+        <div>
+          <h1>YouTube Remote – Setup &amp; IP Guide</h1>
+          <p class="subtitle">Control Chrome or Microsoft Edge YouTube tabs directly from your Android phone over local Wi-Fi.</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill">No Desktop Server Needed</span>
+        <span class="pill">Default Port: 8765</span>
+        <span class="pill">Wi-Fi LAN Only</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>How the Connection Works</h2>
+      <p>
+        Your <strong>Android phone</strong> runs the built-in WebSocket listener on port <code>8765</code>, and this
+        <strong>Chrome / Microsoft Edge extension</strong> connects outbound to your phone over the same Wi-Fi network.
+        There is no QR code to scan—just enter your Android Phone IP, Port, and 6-digit PIN once.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>1. How to Find Your Android Phone IP &amp; Port</h2>
+      <div class="steps">
+        <div class="step">
+          <h3>Method A — Directly in YouTube Remote App (Recommended)</h3>
+          <ol>
+            <li>Open <strong>YouTube Remote</strong> on your Android phone (connected to Wi-Fi).</li>
+            <li>Tap <strong>Connect</strong>.</li>
+            <li>Your <strong>Phone Wi-Fi IP</strong> (for example, <code>192.168.1.25</code>), <strong>Port</strong> (<code>8765</code>), and <strong>6-Digit Pairing PIN</strong> are shown automatically.</li>
+          </ol>
+        </div>
+
+        <div class="step">
+          <h3>Method B — From Android System Settings</h3>
+          <ol>
+            <li>Open <strong>Settings</strong> on your Android phone.</li>
+            <li>Tap <strong>Network &amp; internet</strong> (or <strong>Connections</strong>) &rarr; <strong>Wi-Fi</strong>.</li>
+            <li>Tap your currently connected Wi-Fi network (or the gear icon beside it).</li>
+            <li>Scroll to <strong>IP address</strong> (IPv4, such as <code>192.168.1.25</code>).</li>
+            <li>Use port <strong><code>8765</code></strong> unless a different port is shown inside the app's Connect screen.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. How to Find Your Desktop IP &amp; Check Port</h2>
+      <p class="note">
+        You enter the <strong>Android Phone IP</strong> (not your PC IP) into the extension popup. Checking your Desktop IP helps confirm both devices are on the <strong>same Wi-Fi subnet</strong> (for example, both start with <code>192.168.1.x</code>) and lets you inspect active port <code>8765</code> connections.
+      </p>
+
+      <div class="os-grid">
+        <div class="os-box">
+          <h3>Windows 10 / 11</h3>
+          <ul>
+            <li><strong>Settings:</strong> Open <strong>Settings &rarr; Network &amp; internet &rarr; Wi-Fi &rarr; Hardware properties</strong> and read <strong>IPv4 address</strong>.</li>
+            <li><strong>Terminal (CMD / PowerShell):</strong> Run:</li>
+          </ul>
+          <div class="cmd-row">
+            <code>ipconfig</code>
+            <button class="copy-btn" data-copy="ipconfig">Copy</button>
+          </div>
+          <p class="small">Look under <strong>Wireless LAN adapter Wi-Fi &rarr; IPv4 Address</strong>.</p>
+          <div class="cmd-row">
+            <code>netstat -ano | findstr 8765</code>
+            <button class="copy-btn" data-copy="netstat -ano | findstr 8765">Copy</button>
+          </div>
+          <p class="small">Shows any active socket connection on port <code>8765</code>.</p>
+        </div>
+
+        <div class="os-box">
+          <h3>macOS</h3>
+          <ul>
+            <li><strong>Settings:</strong> Open <strong>System Settings &rarr; Wi-Fi &rarr; Details &rarr; TCP/IP</strong> to view <strong>IP address</strong>.</li>
+            <li><strong>Terminal:</strong> Run:</li>
+          </ul>
+          <div class="cmd-row">
+            <code>ipconfig getifaddr en0</code>
+            <button class="copy-btn" data-copy="ipconfig getifaddr en0">Copy</button>
+          </div>
+          <div class="cmd-row">
+            <code>lsof -i :8765</code>
+            <button class="copy-btn" data-copy="lsof -i :8765">Copy</button>
+          </div>
+          <p class="small">Inspects active browser connections to port <code>8765</code>.</p>
+        </div>
+
+        <div class="os-box">
+          <h3>Linux</h3>
+          <ul>
+            <li><strong>Settings:</strong> Open <strong>Wi-Fi Settings &rarr; Connected Network</strong> and check <strong>IPv4 Address</strong>.</li>
+            <li><strong>Terminal:</strong> Run:</li>
+          </ul>
+          <div class="cmd-row">
+            <code>hostname -I</code>
+            <button class="copy-btn" data-copy="hostname -I">Copy</button>
+          </div>
+          <div class="cmd-row">
+            <code>ss -tnp | grep 8765</code>
+            <button class="copy-btn" data-copy="ss -tnp | grep 8765">Copy</button>
+          </div>
+          <p class="small">Verifies your LAN IP and active TCP connections on port <code>8765</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. Pairing Steps &amp; Troubleshooting</h2>
+      <ol class="spaced-list">
+        <li>Ensure your Android phone and computer are on the <strong>same Wi-Fi network</strong> (avoid Guest Wi-Fi or router AP isolation, and pause active VPNs during local pairing).</li>
+        <li>Open any YouTube video tab in Chrome or Microsoft Edge.</li>
+        <li>Click the <strong>YouTube Remote</strong> extension icon, enter your Android <strong>Phone Wi-Fi IP</strong>, Port <strong><code>8765</code></strong>, and <strong>6-digit PIN</strong>, then click <strong>Connect</strong>.</li>
+        <li>Once paired, a persistent token is saved automatically so future sessions reconnect without re-entering the PIN.</li>
+      </ol>
+    </section>
+
+    <footer class="footer card">
+      <div>
+        <div class="dev-label">Developer</div>
+        <div class="dev-name">Dipesh Shrestha</div>
+      </div>
+      <div class="footer-links">
+        <a class="web-link" href="https://dipesh.info.np" target="_blank" rel="noopener noreferrer">
+          dipesh.info.np
+        </a>
+        <a class="github-link" href="https://github.com/dipeshkshrestha" target="_blank" rel="noopener noreferrer">
+          github.com/dipeshkshrestha
+        </a>
+      </div>
+    </footer>
+  </div>
+  <script src="tutorial.js"></script>
+</body>
+</html>

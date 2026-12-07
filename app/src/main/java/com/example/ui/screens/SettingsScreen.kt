@@ -10,11 +10,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -31,8 +37,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.viewmodel.RemoteUiState
@@ -42,6 +50,7 @@ import com.example.viewmodel.RemoteUiState
 fun SettingsScreen(
   uiState: RemoteUiState,
   onBack: () -> Unit,
+  onOpenTutorial: () -> Unit,
   onUpdateSeekStep: (Int) -> Unit,
   onUpdateHaptics: (Boolean) -> Unit,
   onUpdateDarkThemeOnly: (Boolean) -> Unit,
@@ -50,6 +59,7 @@ fun SettingsScreen(
   onUpdateKeepScreenOn: (Boolean) -> Unit,
   onRevokeExtensionPairing: () -> Unit,
 ) {
+  val uriHandler = LocalUriHandler.current
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
     contentWindowInsets = WindowInsets.safeDrawing,
@@ -197,6 +207,69 @@ fun SettingsScreen(
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            OutlinedButton(
+              onClick = onOpenTutorial,
+              modifier = Modifier.fillMaxWidth().testTag("btn_settings_open_tutorial"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.HelpOutline,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text("Open IP & Setup Tutorial")
+            }
+          }
+        }
+
+        Surface(
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceVariant,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text = "About Developer", style = MaterialTheme.typography.titleMedium)
+            Text(
+              text = stringResource(R.string.developer_name),
+              style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+              text = "${stringResource(R.string.developer_website_display)}  •  ${stringResource(R.string.developer_github_display)}",
+              style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val websiteUrl = stringResource(R.string.developer_website_url)
+            val githubUrl = stringResource(R.string.developer_github_url)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              OutlinedButton(
+                onClick = { uriHandler.openUri(websiteUrl) },
+                modifier = Modifier.weight(1f).testTag("btn_settings_website"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Language,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Website")
+              }
+              Button(
+                onClick = { uriHandler.openUri(githubUrl) },
+                modifier = Modifier.weight(1f).testTag("btn_settings_github"),
+              ) {
+                Icon(
+                  imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("GitHub")
+              }
+            }
           }
         }
       }

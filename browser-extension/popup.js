@@ -99,5 +99,12 @@ disconnectBtn.addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'DISCONNECT' }, () => refresh());
 });
 
+const tutorialBtn = document.getElementById('tutorial-btn');
+if (tutorialBtn) {
+  tutorialBtn.addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('tutorial.html') });
+  });
+}
+
 refresh();
 setInterval(refresh, 1500);

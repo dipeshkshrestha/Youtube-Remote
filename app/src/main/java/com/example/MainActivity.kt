@@ -20,6 +20,7 @@ import com.example.model.ConnectionState
 import com.example.ui.screens.ConnectScreen
 import com.example.ui.screens.RemoteScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.TutorialScreen
 import com.example.ui.theme.YouTubeRemoteTheme
 import com.example.viewmodel.RemoteViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ object Routes {
   const val ROUTE_REMOTE = "remote"
   const val ROUTE_CONNECT = "connect"
   const val ROUTE_SETTINGS = "settings"
+  const val ROUTE_TUTORIAL = "tutorial"
 }
 
 class MainActivity : ComponentActivity() {
@@ -122,6 +124,7 @@ class MainActivity : ComponentActivity() {
             ConnectScreen(
               uiState = uiState,
               onBack = { navController.popBackStack() },
+              onOpenTutorial = { navController.navigate(Routes.ROUTE_TUTORIAL) },
               onStartExtensionHost = { viewModel.startExtensionHost(silent = false) },
               onStopExtensionHost = viewModel::stopExtensionHost,
               onRotateExtensionPin = viewModel::rotateExtensionPin,
@@ -135,6 +138,7 @@ class MainActivity : ComponentActivity() {
             SettingsScreen(
               uiState = uiState,
               onBack = { navController.popBackStack() },
+              onOpenTutorial = { navController.navigate(Routes.ROUTE_TUTORIAL) },
               onUpdateSeekStep = viewModel::updateSeekStep,
               onUpdateHaptics = viewModel::updateHapticsEnabled,
               onUpdateDarkThemeOnly = viewModel::updateDarkThemeOnly,
@@ -142,6 +146,13 @@ class MainActivity : ComponentActivity() {
               onUpdateMediaNotificationEnabled = viewModel::updateMediaNotificationEnabled,
               onUpdateKeepScreenOn = viewModel::updateKeepScreenOn,
               onRevokeExtensionPairing = viewModel::revokeExtensionPairing,
+            )
+          }
+
+          composable(Routes.ROUTE_TUTORIAL) {
+            TutorialScreen(
+              uiState = uiState,
+              onBack = { navController.popBackStack() },
             )
           }
         }
