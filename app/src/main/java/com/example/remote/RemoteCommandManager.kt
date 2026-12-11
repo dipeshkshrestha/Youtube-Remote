@@ -177,10 +177,21 @@ class RemoteCommandManager(
     return parsePlayerResult(sendAction("select_video", params, timeoutMs = 11_000))
   }
 
-  suspend fun ping(): Result<Boolean> {
-    val response = sendAction("ping")
+  suspend fun ping(): Result<com.example.model.PingResult> {
+    val startNs = System.nanoTime()
+    val response = sendAction("ping", timeoutMs = 4500)
+    val latencyMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
     return if (response.success) {
-      Result.success(true)
+      val json = response.resultJson?.let { runCatching { JSONObject(it) }.getOrNull() }
+      val browser = json?.optString("browser")?.takeIf { it.isNotBlank() }
+      val tabCount = json?.optInt("tabCount", 0) ?: 0
+      Result.success(
+        com.example.model.PingResult(
+          latencyMs = latencyMs,
+          browserName = browser,
+          tabCount = tabCount.coerceAtLeast(0),
+        )
+      )
     } else {
       Result.failure(
         RemoteCommandException(

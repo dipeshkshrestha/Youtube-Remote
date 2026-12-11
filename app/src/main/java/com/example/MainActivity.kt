@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
               onStopExtensionHost = viewModel::stopExtensionHost,
               onRotateExtensionPin = viewModel::rotateExtensionPin,
               onRefreshLocalIps = viewModel::refreshExtensionIps,
+              onTestPing = viewModel::testExtensionPing,
               onDisconnect = viewModel::disconnect,
               onClearSnackbar = viewModel::clearMessage,
             )
@@ -145,7 +146,9 @@ class MainActivity : ComponentActivity() {
               onUpdateHardwareVolumeControl = viewModel::updateHardwareVolumeControl,
               onUpdateMediaNotificationEnabled = viewModel::updateMediaNotificationEnabled,
               onUpdateKeepScreenOn = viewModel::updateKeepScreenOn,
+              onTestPing = viewModel::testExtensionPing,
               onRevokeExtensionPairing = viewModel::revokeExtensionPairing,
+              onClearSnackbar = viewModel::clearMessage,
             )
           }
 

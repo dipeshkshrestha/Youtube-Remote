@@ -5,7 +5,9 @@ const portInput = document.getElementById('phone-port');
 const pinInput = document.getElementById('pairing-pin');
 const pinHint = document.getElementById('pin-hint');
 const connectBtn = document.getElementById('connect-btn');
+const pingBtn = document.getElementById('ping-btn');
 const disconnectBtn = document.getElementById('disconnect-btn');
+const pingResultEl = document.getElementById('ping-result');
 const tabCountEl = document.getElementById('tab-count');
 const tabListEl = document.getElementById('tab-list');
 
@@ -41,6 +43,12 @@ function renderState(state) {
   }
 
   disconnectBtn.classList.toggle('hidden', status === 'disconnected');
+  if (pingBtn) {
+    pingBtn.classList.toggle('hidden', status !== 'connected');
+  }
+  if (status !== 'connected' && pingResultEl) {
+    pingResultEl.classList.add('hidden');
+  }
   connectBtn.textContent = status === 'connected' ? 'Reconnect' : 'Connect';
 
   const tabs = state.tabs || [];
@@ -98,6 +106,31 @@ connectBtn.addEventListener('click', () => {
 disconnectBtn.addEventListener('click', () => {
   chrome.runtime.sendMessage({ type: 'DISCONNECT' }, () => refresh());
 });
+
+if (pingBtn) {
+  pingBtn.addEventListener('click', () => {
+    pingBtn.disabled = true;
+    pingBtn.textContent = 'Pinging...';
+    if (pingResultEl) {
+      pingResultEl.className = 'ping-result';
+      pingResultEl.textContent = 'Checking connection with phone...';
+      pingResultEl.classList.remove('hidden');
+    }
+    chrome.runtime.sendMessage({ type: 'PING_PHONE' }, (res) => {
+      pingBtn.disabled = false;
+      pingBtn.textContent = 'Test Ping';
+      if (!pingResultEl) return;
+      if (res?.ok) {
+        pingResultEl.className = 'ping-result ok';
+        pingResultEl.textContent = `Pong from phone in ${res.latencyMs} ms`;
+      } else {
+        pingResultEl.className = 'ping-result fail';
+        pingResultEl.textContent = res?.error || 'Phone did not respond.';
+      }
+      pingResultEl.classList.remove('hidden');
+    });
+  });
+}
 
 const tutorialBtn = document.getElementById('tutorial-btn');
 if (tutorialBtn) {

@@ -25,6 +25,7 @@ let reconnectTimer = null;
 let keepAliveTimer = null;
 let statusPollTimer = null;
 let lastStatusSignature = null;
+const pendingPhonePings = new Map();
 
 function getBrowserLabel() {
   const ua = (self.navigator?.userAgent || '').toLowerCase();
@@ -556,8 +557,16 @@ async function getPlayerStatusForActiveTab() {
 
 async function handleCommand(action, params = {}) {
   switch (action) {
-    case 'ping':
-      return { pong: true, timestamp: new Date().toISOString() };
+    case 'ping': {
+      const { activeTabId, tabs } = await listYouTubeTabs();
+      return {
+        pong: true,
+        browser: getBrowserLabel(),
+        activeTabId,
+        tabCount: tabs.length,
+        timestamp: new Date().toISOString()
+      };
+    }
 
     case 'get_server_status': {
       const { activeTabId, tabs } = await listYouTubeTabs();
@@ -867,6 +876,21 @@ async function connectToPhone({ host, port = 8765, pin = null, token = null }) {
       return;
     }
 
+    if (msg.type === 'pong') {
+      const pingId = msg.id ? String(msg.id) : null;
+      if (pingId && pendingPhonePings.has(pingId)) {
+        const resolver = pendingPhonePings.get(pingId);
+        pendingPhonePings.delete(pingId);
+        resolver(true);
+      } else if (pendingPhonePings.size > 0) {
+        const firstKey = pendingPhonePings.keys().next().value;
+        const resolver = pendingPhonePings.get(firstKey);
+        pendingPhonePings.delete(firstKey);
+        resolver(true);
+      }
+      return;
+    }
+
     if (msg.type === 'command') {
       const requestId = msg.requestId || null;
       const action = msg.action || '';
@@ -964,6 +988,39 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       await chrome.tabs.update(Number(message.tabId), { active: true }).catch(() => {});
       void emitStatusSnapshot(true);
       sendResponse({ ok: true });
+      return;
+    }
+
+    if (message?.type === 'PING_PHONE') {
+      if (!ws || ws.readyState !== WebSocket.OPEN || connectionStatus !== 'connected') {
+        sendResponse({ ok: false, error: 'Connect to the Android app first.' });
+        return;
+      }
+      const pingId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const startedAt = Date.now();
+      const ok = await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          pendingPhonePings.delete(pingId);
+          resolve(false);
+        }, 4000);
+        pendingPhonePings.set(pingId, (success) => {
+          clearTimeout(timer);
+          resolve(success);
+        });
+        try {
+          ws.send(JSON.stringify({ type: 'ping', id: pingId }));
+        } catch {
+          clearTimeout(timer);
+          pendingPhonePings.delete(pingId);
+          resolve(false);
+        }
+      });
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      sendResponse(
+        ok
+          ? { ok: true, latencyMs }
+          : { ok: false, error: 'Phone did not reply to ping in time.' }
+      );
       return;
     }
   })();

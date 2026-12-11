@@ -53,6 +53,8 @@ data class RemoteUiState(
   val sleepTimerRemainingSeconds: Int? = null,
   val pendingSharedTarget: YouTubeShareTarget? = null,
   val extensionHostInfo: ExtensionHostInfo = ExtensionHostInfo(),
+  val isTestingPing: Boolean = false,
+  val lastPingSummary: String? = null,
 )
 
 class RemoteViewModel(application: Application) : AndroidViewModel(application) {
@@ -80,6 +82,8 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
               youtubeTabs = emptyList(),
               playerStatus = PlayerStatus(),
               chaptersAndQueue = ChaptersAndQueue(),
+              isTestingPing = false,
+              lastPingSummary = null,
             )
           } else {
             state.copy(connectionState = connState)
@@ -180,13 +184,34 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
   fun revokeExtensionPairing() {
     viewModelScope.launch {
-      connectionManager.stopExtensionHost()
+      withContext(Dispatchers.IO) { connectionManager.stopExtensionHost() }
+      delay(80)
       val freshToken = settingsRepository.rotateExtensionHostToken()
       val newPin = connectionManager.rotateExtensionPin()
       withContext(Dispatchers.IO) { connectionManager.startExtensionHost(freshToken) }
       refreshExtensionIps()
       syncMediaNotificationService()
       showMessage("Previous extension pairing revoked. Enter PIN $newPin to pair again.")
+    }
+  }
+
+  fun testExtensionPing() {
+    if (_uiState.value.isTestingPing) return
+    viewModelScope.launch {
+      _uiState.update { it.copy(isTestingPing = true) }
+      commandManager
+        .ping()
+        .onSuccess { result ->
+          val tabLabel = if (result.tabCount == 1) "1 YouTube tab" else "${result.tabCount} YouTube tabs"
+          val summary = "Pong in ${result.latencyMs} ms • $tabLabel"
+          _uiState.update { it.copy(isTestingPing = false, lastPingSummary = summary) }
+          showMessage("Test ping OK: $summary")
+        }
+        .onFailure { err ->
+          val message = err.message ?: "Test ping failed."
+          _uiState.update { it.copy(isTestingPing = false, lastPingSummary = "Ping failed: $message") }
+          showMessage(message)
+        }
     }
   }
 

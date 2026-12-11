@@ -111,3 +111,9 @@ data class CommandResponse(
   val errorCode: String?,
   val errorMessage: String?,
 )
+
+data class PingResult(
+  val latencyMs: Long,
+  val browserName: String? = null,
+  val tabCount: Int = 0,
+)

@@ -111,6 +111,28 @@ h2 {
   display: none !important;
 }
 
+.ping-result {
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #12141a;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.ping-result.ok {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: var(--emerald);
+}
+
+.ping-result.fail {
+  background: rgba(255, 45, 32, 0.12);
+  border-color: rgba(255, 45, 32, 0.35);
+  color: #fca5a5;
+}
+
 .card {
   background: var(--card);
   border: 1px solid var(--border);

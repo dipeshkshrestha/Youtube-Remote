@@ -20,14 +20,19 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -35,6 +40,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -43,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.StatusEmerald
 import com.example.viewmodel.RemoteUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,12 +65,25 @@ fun SettingsScreen(
   onUpdateHardwareVolumeControl: (Boolean) -> Unit,
   onUpdateMediaNotificationEnabled: (Boolean) -> Unit,
   onUpdateKeepScreenOn: (Boolean) -> Unit,
+  onTestPing: () -> Unit,
   onRevokeExtensionPairing: () -> Unit,
+  onClearSnackbar: () -> Unit,
 ) {
   val uriHandler = LocalUriHandler.current
+  val snackbarHostState = remember { SnackbarHostState() }
+
+  LaunchedEffect(uiState.snackbarMessage) {
+    val msg = uiState.snackbarMessage
+    if (!msg.isNullOrBlank()) {
+      snackbarHostState.showSnackbar(msg)
+      onClearSnackbar()
+    }
+  }
+
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
     contentWindowInsets = WindowInsets.safeDrawing,
+    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     topBar = {
       TopAppBar(
         title = {
@@ -120,11 +141,57 @@ fun SettingsScreen(
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(
-              onClick = onRevokeExtensionPairing,
-              modifier = Modifier.testTag("btn_revoke_pairing"),
+            if (connectedExt != null && !uiState.lastPingSummary.isNullOrBlank()) {
+              Text(
+                text = uiState.lastPingSummary,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                color =
+                  if (uiState.lastPingSummary.startsWith("Ping failed")) {
+                    MaterialTheme.colorScheme.error
+                  } else {
+                    StatusEmerald
+                  },
+                modifier = Modifier.testTag("text_settings_ping_summary"),
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              Text("Reset Pairing Token & PIN")
+              FilledTonalButton(
+                onClick = onTestPing,
+                enabled = connectedExt != null && !uiState.isTestingPing,
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .testTag("btn_settings_test_ping"),
+              ) {
+                if (uiState.isTestingPing) {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                  )
+                } else {
+                  Icon(
+                    imageVector = Icons.Rounded.NetworkCheck,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                  )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(if (uiState.isTestingPing) "Pinging..." else "Test Ping")
+              }
+              OutlinedButton(
+                onClick = onRevokeExtensionPairing,
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .testTag("btn_revoke_pairing"),
+              ) {
+                Text("Reset Pairing")
+              }
             }
           }
         }

@@ -30,10 +30,13 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +83,7 @@ fun ConnectScreen(
   onStopExtensionHost: () -> Unit,
   onRotateExtensionPin: () -> Unit,
   onRefreshLocalIps: () -> Unit,
+  onTestPing: () -> Unit,
   onDisconnect: () -> Unit,
   onClearSnackbar: () -> Unit,
 ) {
@@ -181,75 +185,132 @@ fun ConnectScreen(
             },
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Row(
+          Column(
             modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             Row(
+              modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
-              modifier = Modifier.weight(1f),
+              horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              if (hostInfo.connectedExtensionName != null) {
-                Icon(
-                  imageVector = Icons.Rounded.CheckCircle,
-                  contentDescription = null,
-                  tint = StatusEmerald,
-                )
-              } else {
-                Box(
-                  modifier =
-                    Modifier
-                      .size(10.dp)
-                      .clip(CircleShape)
-                      .background(statusColor)
-                )
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+              ) {
+                if (hostInfo.connectedExtensionName != null) {
+                  Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = StatusEmerald,
+                  )
+                } else {
+                  Box(
+                    modifier =
+                      Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                  )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                  Text(
+                    text =
+                      when {
+                        hostInfo.connectedExtensionName != null ->
+                          "Connected: ${hostInfo.connectedExtensionName}"
+                        hostInfo.isListening -> "Waiting for Chrome / Edge Extension"
+                        else -> "Extension Listener Paused"
+                      },
+                    style = MaterialTheme.typography.titleMedium,
+                  )
+                  Text(
+                    text =
+                      if (hostInfo.isListening) {
+                        "Phone WebSocket host active on port ${hostInfo.port} (Wi-Fi LAN)"
+                      } else {
+                        "Start the listener so your browser extension can connect"
+                      },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                  if (hostInfo.connectedExtensionName != null && !uiState.lastPingSummary.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                      text = uiState.lastPingSummary,
+                      style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                      color =
+                        if (uiState.lastPingSummary.startsWith("Ping failed")) {
+                          MaterialTheme.colorScheme.error
+                        } else {
+                          StatusEmerald
+                        },
+                      modifier = Modifier.testTag("text_connect_ping_summary"),
+                    )
+                  }
+                }
               }
-              Spacer(modifier = Modifier.width(12.dp))
-              Column {
-                Text(
-                  text =
-                    when {
-                      hostInfo.connectedExtensionName != null ->
-                        "Connected: ${hostInfo.connectedExtensionName}"
-                      hostInfo.isListening -> "Waiting for Chrome / Edge Extension"
-                      else -> "Extension Listener Paused"
-                    },
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text =
-                    if (hostInfo.isListening) {
-                      "Phone WebSocket host active on port ${hostInfo.port} (Wi-Fi LAN)"
-                    } else {
-                      "Start the listener so your browser extension can connect"
-                    },
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+
+              if (hostInfo.connectedExtensionName == null) {
+                if (hostInfo.isListening) {
+                  TextButton(
+                    onClick = onStopExtensionHost,
+                    modifier = Modifier.testTag("btn_stop_extension_host"),
+                  ) {
+                    Text("Stop")
+                  }
+                } else {
+                  Button(
+                    onClick = onStartExtensionHost,
+                    modifier = Modifier.testTag("btn_start_extension_host"),
+                  ) {
+                    Text("Start")
+                  }
+                }
               }
             }
 
             if (hostInfo.connectedExtensionName != null) {
-              OutlinedButton(
-                onClick = onDisconnect,
-                modifier = Modifier.testTag("btn_disconnect_extension"),
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                Text("Disconnect")
-              }
-            } else if (hostInfo.isListening) {
-              TextButton(
-                onClick = onStopExtensionHost,
-                modifier = Modifier.testTag("btn_stop_extension_host"),
-              ) {
-                Text("Stop")
-              }
-            } else {
-              Button(
-                onClick = onStartExtensionHost,
-                modifier = Modifier.testTag("btn_start_extension_host"),
-              ) {
-                Text("Start")
+                FilledTonalButton(
+                  onClick = onTestPing,
+                  enabled = !uiState.isTestingPing,
+                  modifier =
+                    Modifier
+                      .weight(1f)
+                      .minimumInteractiveComponentSize()
+                      .testTag("btn_connect_test_ping"),
+                ) {
+                  if (uiState.isTestingPing) {
+                    CircularProgressIndicator(
+                      modifier = Modifier.size(16.dp),
+                      strokeWidth = 2.dp,
+                    )
+                  } else {
+                    Icon(
+                      imageVector = Icons.Rounded.NetworkCheck,
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  }
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Text(if (uiState.isTestingPing) "Pinging..." else "Test Ping")
+                }
+
+                OutlinedButton(
+                  onClick = onDisconnect,
+                  modifier =
+                    Modifier
+                      .weight(1f)
+                      .minimumInteractiveComponentSize()
+                      .testTag("btn_disconnect_extension"),
+                ) {
+                  Text("Disconnect")
+                }
               }
             }
           }

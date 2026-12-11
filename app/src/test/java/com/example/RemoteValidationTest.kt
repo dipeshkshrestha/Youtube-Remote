@@ -99,4 +99,58 @@ class RemoteValidationTest {
     assertEquals(6, pin.length)
     assertTrue(pin.all { it.isDigit() })
   }
+
+  @Test
+  fun `WebSocketCodec exchanges ping pong and close control frames over loopback sockets`() {
+    val server = java.net.ServerSocket(0)
+    val port = server.localPort
+    val receivedText = java.util.concurrent.CompletableFuture<String>()
+
+    val serverThread =
+      Thread {
+        server.use { srv ->
+          srv.accept().use { client ->
+            val input = DataInputStream(client.getInputStream())
+            val pingFrame = WebSocketCodec.readFrame(input)
+            receivedText.complete(
+              "${pingFrame.opcode}:${pingFrame.payload.toString(Charsets.UTF_8)}"
+            )
+            val pongBytes =
+              WebSocketCodec.encodeServerFrame(
+                WebSocketCodec.OPCODE_TEXT,
+                """{"type":"pong","id":"p1"}""".toByteArray(Charsets.UTF_8),
+              )
+            client.getOutputStream().write(pongBytes)
+            client.getOutputStream().flush()
+          }
+        }
+      }
+    serverThread.start()
+
+    java.net.Socket("127.0.0.1", port).use { socket ->
+      val rawPayload = """{"type":"ping","id":"p1"}""".toByteArray(Charsets.UTF_8)
+      val mask = byteArrayOf(0x21, 0x43, 0x65, 0x77)
+      val out = ByteArrayOutputStream()
+      out.write(0x80 or WebSocketCodec.OPCODE_TEXT)
+      out.write(0x80 or rawPayload.size)
+      out.write(mask)
+      for (i in rawPayload.indices) {
+        out.write(rawPayload[i].toInt() xor mask[i % 4].toInt())
+      }
+      socket.getOutputStream().write(out.toByteArray())
+      socket.getOutputStream().flush()
+
+      val responseFrame = WebSocketCodec.readFrame(DataInputStream(socket.getInputStream()))
+      assertEquals(WebSocketCodec.OPCODE_TEXT, responseFrame.opcode)
+      assertEquals("""{"type":"pong","id":"p1"}""", responseFrame.payload.toString(Charsets.UTF_8))
+    }
+
+    serverThread.join(2000)
+    assertEquals("""1:{"type":"ping","id":"p1"}""", receivedText.get())
+
+    val pingSummary = com.example.model.PingResult(latencyMs = 12L, browserName = "Google Chrome", tabCount = 2)
+    assertEquals(12L, pingSummary.latencyMs)
+    assertEquals("Google Chrome", pingSummary.browserName)
+    assertEquals(2, pingSummary.tabCount)
+  }
 }

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
@@ -175,7 +176,7 @@ class LocalWebSocketServer(
     if (_isListening.value && serverSocket?.isClosed == false) {
       return _listenPort.value
     }
-    stop()
+    stopInternal()
 
     val socket =
       runCatching { ServerSocket(preferredPort) }.getOrElse { ServerSocket(0) }
@@ -200,32 +201,72 @@ class LocalWebSocketServer(
   fun stop() {
     acceptJob?.cancel()
     acceptJob = null
-    runCatching { serverSocket?.close() }
+    val oldServer = serverSocket
     serverSocket = null
     _isListening.value = false
+    scope.launch(Dispatchers.IO) { runCatching { oldServer?.close() } }
     closeActiveClient("Host stopped")
   }
 
-  fun closeActiveClient(reason: String = "Disconnected") {
+  private fun stopInternal() {
+    acceptJob?.cancel()
+    acceptJob = null
+    val oldServer = serverSocket
+    serverSocket = null
+    _isListening.value = false
+    runCatching { oldServer?.close() }
+    closeActiveClientSync("Host stopped", emitDisconnected = true)
+  }
+
+  fun closeActiveClient(reason: String = "Disconnected", emitDisconnected: Boolean = true) {
     failAllPending(reason)
+    val oldOutput: OutputStream?
+    val oldSocket: Socket?
+    synchronized(writeLock) {
+      oldOutput = activeClientOutput
+      activeClientOutput = null
+      oldSocket = activeClientSocket
+      activeClientSocket = null
+    }
+    if (emitDisconnected) {
+      _connectionState.value = ConnectionState.Disconnected
+    }
+    scope.launch(Dispatchers.IO) {
+      closeQuietly(oldOutput, oldSocket)
+    }
+  }
+
+  private fun closeActiveClientSync(reason: String, emitDisconnected: Boolean) {
+    failAllPending(reason)
+    val oldOutput: OutputStream?
+    val oldSocket: Socket?
+    synchronized(writeLock) {
+      oldOutput = activeClientOutput
+      activeClientOutput = null
+      oldSocket = activeClientSocket
+      activeClientSocket = null
+    }
+    if (emitDisconnected) {
+      _connectionState.value = ConnectionState.Disconnected
+    }
+    closeQuietly(oldOutput, oldSocket)
+  }
+
+  private fun closeQuietly(output: OutputStream?, socket: Socket?) {
     synchronized(writeLock) {
       runCatching {
-        activeClientOutput?.let {
+        output?.let {
           val closePayload = byteArrayOf(((4000 ushr 8) and 0xFF).toByte(), (4000 and 0xFF).toByte())
           it.write(WebSocketCodec.encodeServerFrame(WebSocketCodec.OPCODE_CLOSE, closePayload))
           it.flush()
         }
       }
-      activeClientOutput = null
     }
-    runCatching { activeClientSocket?.close() }
-    activeClientSocket = null
-    _connectionState.value = ConnectionState.Disconnected
+    runCatching { socket?.close() }
   }
 
   suspend fun sendCommand(payload: JSONObject, requestId: String, timeoutMs: Long = 6500): CommandResponse {
-    val out = activeClientOutput
-    if (out == null || _connectionState.value !is ConnectionState.Connected) {
+    if (_connectionState.value !is ConnectionState.Connected) {
       return CommandResponse(
         requestId = requestId,
         success = false,
@@ -239,31 +280,51 @@ class LocalWebSocketServer(
     val deferred = CompletableDeferred<CommandResponse>()
     pendingRequests[requestId] = deferred
 
-    val sent =
-      synchronized(writeLock) {
-        try {
-          out.write(
-            WebSocketCodec.encodeServerFrame(
-              WebSocketCodec.OPCODE_TEXT,
-              payload.toString().toByteArray(Charsets.UTF_8),
-            )
-          )
-          out.flush()
-          true
-        } catch (_: Exception) {
-          false
+    val encodedFrame =
+      WebSocketCodec.encodeServerFrame(
+        WebSocketCodec.OPCODE_TEXT,
+        payload.toString().toByteArray(Charsets.UTF_8),
+      )
+
+    val writeFailure: String? =
+      withContext(Dispatchers.IO) {
+        synchronized(writeLock) {
+          val out = activeClientOutput
+          if (out == null || _connectionState.value !is ConnectionState.Connected) {
+            return@synchronized "NOT_CONNECTED"
+          }
+          try {
+            out.write(encodedFrame)
+            out.flush()
+            null
+          } catch (e: Exception) {
+            e.message ?: e::class.java.simpleName
+          }
         }
       }
 
-    if (!sent) {
+    if (writeFailure == "NOT_CONNECTED") {
       pendingRequests.remove(requestId)
       return CommandResponse(
         requestId = requestId,
         success = false,
         action = payload.optString("action"),
         resultJson = null,
+        errorCode = "NOT_CONNECTED",
+        errorMessage = "Connect the Chrome/Edge browser extension first.",
+      )
+    }
+
+    if (writeFailure != null) {
+      pendingRequests.remove(requestId)
+      closeActiveClient("Connection write failed: $writeFailure")
+      return CommandResponse(
+        requestId = requestId,
+        success = false,
+        action = payload.optString("action"),
+        resultJson = null,
         errorCode = "SEND_FAILED",
-        errorMessage = "Unable to send command to browser extension.",
+        errorMessage = "Unable to send command to browser extension ($writeFailure).",
       )
     }
 
@@ -366,7 +427,9 @@ class LocalWebSocketServer(
 
               if (!authenticated) {
                 if (msgType == "ping") {
-                  sendText(out, JSONObject().put("type", "pong").toString())
+                  val pong = JSONObject().put("type", "pong")
+                  json.optString("id").takeIf { it.isNotBlank() }?.let { pong.put("id", it) }
+                  sendText(out, pong.toString())
                   continue
                 }
                 if (msgType == "auth") {
@@ -395,10 +458,12 @@ class LocalWebSocketServer(
                       json.optString("deviceName", "Browser Extension").ifBlank { "Browser Extension" }
 
                     if (activeClientSocket != null && activeClientSocket !== socket) {
-                      closeActiveClient("Replaced by new extension session")
+                      closeActiveClientSync("Replaced by new extension session", emitDisconnected = false)
                     }
-                    activeClientSocket = socket
-                    activeClientOutput = out
+                    synchronized(writeLock) {
+                      activeClientSocket = socket
+                      activeClientOutput = out
+                    }
                     _connectionState.value =
                       ConnectionState.Connected(
                         serverName = extensionLabel,
@@ -433,7 +498,11 @@ class LocalWebSocketServer(
                 }
               } else {
                 when (msgType) {
-                  "ping" -> sendText(out, JSONObject().put("type", "pong").toString())
+                  "ping" -> {
+                    val pong = JSONObject().put("type", "pong")
+                    json.optString("id").takeIf { it.isNotBlank() }?.let { pong.put("id", it) }
+                    sendText(out, pong.toString())
+                  }
                   "response" -> {
                     val parsed = ProtocolParser.parseCommandResponse(json)
                     val reqId = parsed.requestId
@@ -458,10 +527,18 @@ class LocalWebSocketServer(
     } catch (_: Exception) {
       // Socket closed or reset
     } finally {
-      if (activeClientSocket === socket) {
+      val wasActive =
+        synchronized(writeLock) {
+          if (activeClientSocket === socket) {
+            activeClientSocket = null
+            activeClientOutput = null
+            true
+          } else {
+            false
+          }
+        }
+      if (wasActive) {
         failAllPending("Browser extension disconnected.")
-        activeClientSocket = null
-        activeClientOutput = null
         _connectionState.value = ConnectionState.Disconnected
       }
       runCatching { socket.close() }
